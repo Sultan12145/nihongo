@@ -1,3 +1,4 @@
+import { levelGrammar, levelExercises } from './grammarLevels.ts'
 import type { GrammarPoint } from './types'
 
 type Entry = {
@@ -359,3 +360,6 @@ export const referenceExercises = entries.flatMap(entry => entry.tasks.map(([sen
   id: 'grammar-' + entry.id + '-' + index, key: 'grammar:' + entry.id, category: 'grammar' as const,
   lesson: 0, sentence, prompt, answers, explanation: entry.title + ' · ' + entry.formation + '. ' + entry.explanation,
 })))
+
+referenceGrammar.push(...levelGrammar)
+referenceExercises.push(...levelExercises.map(q=>({...q, category:'grammar' as const})))

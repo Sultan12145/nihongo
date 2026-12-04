@@ -84,3 +84,16 @@ test('mixed tests sample words, kanji and grammar using stable entry ids',async(
   assert.equal(new Set(sampled.map(question=>question.key)).size,12)
   assert.deepEqual([...new Set(sampled.map(question=>question.category))].sort(),['grammar','kanji','word'])
 })
+
+test('all grammar entries have a level, example and gradable exercise',async()=>{
+  const {grammar}=await import('../src/data.ts')
+  const {levelOf,levels}=await import('../src/grammarLevels.ts')
+  const {exercises}=await import('../src/exercises.ts')
+  const pool=exercises()
+  assert.equal(new Set(grammar.map(g=>g.id)).size,grammar.length)
+  for(const level of levels)assert.ok(grammar.filter(g=>levelOf.get(g.id)===level).length>=30)
+  for(const g of grammar){
+    assert.ok(levelOf.has(g.id)&&g.explanation&&g.formation&&g.examples[0]?.translation,g.id)
+    assert.ok(pool.some(q=>q.key==='grammar:'+g.id&&q.answers.length),g.id)
+  }
+})

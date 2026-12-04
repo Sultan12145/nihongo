@@ -1,3 +1,4 @@
+import { levels, levelOf } from './grammarLevels'
 import { loadKanji } from './kanjiSource'
 import { useEffect, useState } from 'react'
 import { grammar } from './data'
@@ -146,13 +147,14 @@ export function KanjiReference({go,id,initialQuery=''}:{go:Go;id?:string;initial
 export function GrammarReference({go,id}:{go:Go;id?:string}) {
   const [query,setQuery]=useState('')
   const [selected,setSelected]=useState(id)
-  const filtered=grammar.filter(g=>matches(query,[g.title,g.explanation,...(g.aliases||[])]))
+  const [level,setLevel]=useState('')
+  const filtered=grammar.filter(g=>(!level||levelOf.get(g.id)===level)&&matches(query,[g.title,g.explanation,g.formation,levelOf.get(g.id)||'',...(g.aliases||[])]))
   const point= filtered.find(g=>g.id===selected) ?? filtered[0]
   const segmenter = new Intl.Segmenter('ja',{granularity:'word'})
   return <><div className="page-heading"><h1>Грамматика</h1></div>
     <div className="editor-form"><label>Конструкция или русское значение<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label></div>
-    <div className="two-column grammar-layout"><div className="topic-list">{filtered.map(g=><button className={point?.id===g.id?'selected':''} key={g.id} onClick={()=>setSelected(g.id)}>{g.title}</button>)}</div>
-    {point?<article className="theory-card" key={point.id}><h2>{point.title}</h2><p>{point.explanation}</p><div className="formula"><span>ОБРАЗОВАНИЕ</span><strong>{point.formation}</strong></div>
+    <div className="chip-row"><label>Учебный уровень <select value={level} onChange={event=>setLevel(event.target.value)}><option value="">Все уровни</option>{levels.map(l=><option key={l}>{l}</option>)}</select></label><span>{filtered.length} статей</span></div><div className="two-column grammar-layout"><div className="topic-list">{filtered.map(g=><button className={point?.id===g.id?'selected':''} key={g.id} onClick={()=>setSelected(g.id)}>{g.title}</button>)}</div>
+    {point?<article className="theory-card" key={point.id}><small>{levelOf.get(point.id)}</small><h2>{point.title}</h2><p>{point.explanation}</p><div className="formula"><span>ОБРАЗОВАНИЕ</span><strong>{point.formation}</strong></div>
       {point.examples.map(ex=><div className="grammar-example" key={ex.japanese}><p lang="ja">{[...segmenter.segment(ex.japanese)].map((part,i)=>part.isWordLike?<button key={i} className="example-token" onClick={()=>go('words?q='+encodeURIComponent(part.segment))}>{part.segment}</button>:part.segment)}</p><p>{ex.translation}</p></div>)}
       {!!point.related?.length&&<div className="chip-row">{point.related.map(g=> <button key={g} className="chip" onClick={()=>go(link('grammar',g))}>{grammar.find(p=>p.id===g)?.title || g}</button>)}</div>}
       {["te-miru","te-oku","te-aru","te-iru","te-kuru","te-iku","volitional-to-suru"].includes(point.id)&&<p><a href={'https://guidetojapanese.org/learn/grammar/'+(['te-miru','volitional-to-suru'].includes(point.id)?'try':'teform')} target="_blank" rel="noreferrer">Подробнее у Tae Kim</a></p>}<Save studyKey={'grammar:'+point.id}/>
