@@ -59,3 +59,28 @@ test('daily session merges answers from two devices while preserving its first q
   assert.deepEqual(session.answers.map(a=>a.exerciseId),['a','b'])
   assert.deepEqual(project([...events].reverse()).sessions['daily-test'],session)
 })
+
+test('saved entries and mixed collections survive backup with the previous review history',()=>{
+  const entry=(id:string,type:StudyEvent['type'],payload:unknown):StudyEvent=>({id,type,payload,at:now.toISOString()})
+  const events=[review('0','word:v1',3),entry('1','collection',{id:'reading',name:'Из книги'}),
+    entry('2','save',{key:'word:v1',active:true}),entry('3','member',{id:'reading',key:'word:v1',active:true}),
+    entry('4','member',{id:'reading',key:'grammar:g1',active:true}),entry('5','book-word',{bookId:'sample',key:'word:v1'})]
+  assert.ok(events.every(validEvent))
+  const state=project(JSON.parse(JSON.stringify(events)))
+  assert.equal(state.cards['word:v1'].reps,1)
+  assert.equal(state.saved['word:v1'],true)
+  assert.deepEqual(Object.keys(state.collections.reading.keys),['word:v1','grammar:g1'])
+  assert.equal(state.bookWords.sample['word:v1'],true)
+  assert.equal(project([...events,entry('6','member',{id:'reading',key:'word:v1',active:false})]).collections.reading.keys['word:v1'],false)
+})
+
+test('mixed tests sample words, kanji and grammar using stable entry ids',async()=>{
+  const {exercises,mixedSample}=await import('../src/exercises.ts')
+  const pool=exercises()
+  assert.ok(pool.filter(question=>question.key==='grammar:tara').length>=2)
+  assert.ok(pool.every(question=>question.answers.length&&question.prompt))
+  const sampled=mixedSample(pool,12,()=>.5)
+  assert.equal(sampled.length,12)
+  assert.equal(new Set(sampled.map(question=>question.key)).size,12)
+  assert.deepEqual([...new Set(sampled.map(question=>question.category))].sort(),['grammar','kanji','word'])
+})
