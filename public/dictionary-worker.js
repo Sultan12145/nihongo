@@ -2,6 +2,28 @@ let index;
 let loading;
 let entries;
 const normalized = value => value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-0x60));
+const syllables = new Map()
+for(const [prefix,row] of Object.entries({'':'あいうえお',k:'かきくけこ',g:'がぎぐげご',s:'さしすせそ',z:'ざじずぜぞ',t:'たちつてと',d:'だぢづでど',n:'なにぬねの',h:'はひふへほ',b:'ばびぶべぼ',p:'ぱぴぷぺぽ',m:'まみむめも',r:'らりるれろ'})){
+  Array.from(row).forEach((kana,i)=>syllables.set(prefix+'aiueo'[i],kana))
+}
+for(const [key,value] of Object.entries({shi:'し',chi:'ち',tsu:'つ',fu:'ふ',ji:'じ',ya:'や',yu:'ゆ',yo:'よ',wa:'わ',wo:'を',wi:'うぃ',we:'うぇ',fa:'ふぁ',fi:'ふぃ',fe:'ふぇ',fo:'ふぉ',vu:'ゔ',she:'しぇ',che:'ちぇ',je:'じぇ'}))syllables.set(key,value)
+for(const [prefix,kana] of Object.entries({ky:'き',gy:'ぎ',sh:'し',sy:'し',j:'じ',zy:'じ',ch:'ち',ty:'ち',ny:'に',hy:'ひ',by:'び',py:'ぴ',my:'み',ry:'り'}))
+  for(const [suffix,small] of Object.entries({a:'ゃ',u:'ゅ',o:'ょ'}))syllables.set(prefix+suffix,kana+small)
+function romanReading(input){
+  if(!/^[a-zāīūēōâîûêô'’ -]+$/u.test(input))return ''
+  const vowels={ā:'aa',ī:'ii',ū:'uu',ē:'ee',ō:'ou',â:'aa',î:'ii',û:'uu',ê:'ee',ô:'ou'}
+  const letters=input.replace(/[āīūēōâîûêô]/gu,c=>vowels[c]).replace(/[ -]/g,'').replaceAll('’',"'")
+  let result=''
+  for(let i=0;i<letters.length;){
+    const c=letters[i],next=letters[i+1]||''
+    if(c==='n'&&(next==="'"||!next||!/[aiueoy]/.test(next))){result+='ん';i+=next==="'"?2:1;continue}
+    if((c===next&&/[bcdfghjkmprstz]/.test(c))||letters.startsWith('tch',i)){result+='っ';i++;continue}
+    const part=[3,2,1].map(n=>letters.slice(i,i+n)).find(key=>syllables.has(key))
+    if(!part)return ''
+    result+=syllables.get(part);i+=part.length
+  }
+  return result
+}
 async function load() {
   if (index) return;
   loading ??= fetch('./data/dictionary-manifest.json').then(r => {
@@ -35,14 +57,31 @@ self.onmessage = async e => {
     await load();
     const q=normalized(e.data.word.trim());
     if(e.data.mode==='search' || e.data.mode==='kanji'){
-      const related=e.data.mode==='kanji', out=[], seen=new Set();
+      const roman=romanReading(q)
+      const queries=[...new Set([q,roman].filter(Boolean))]
+      const stems=new Set(queries.flatMap(variants))
+      const hits=new Map()
       for(const row of entries){
-        if(!q||seen.has(row.id))continue;
-        const match=related?row.forms.some(f=>f.includes(q)&&f!==q):
-          row.forms.some(f=>normalized(f).startsWith(q))||normalized(row.reading||'').startsWith(q)||
-          (row.lang==='rus'&&row.meanings.some(m=>normalized(m).includes(q)));
-        if(match){seen.add(row.id);out.push({...row,matched:row.forms[0]});if(out.length>=30)break;}
+        let score=99
+        if(e.data.mode==='kanji'){
+          if(row.forms.some(f=>f.includes(q)&&f!==q))score=3
+        }else{
+          const forms=[...row.forms,row.reading||''].map(normalized)
+          if(forms.some(f=>queries.includes(f)))score=0
+          else if(forms.some(f=>stems.has(f)))score=1
+          else if(forms.some(f=>queries.some(query=>f.startsWith(query))))score=4
+          if(/[a-zа-яё]/i.test(q))for(const gloss of row.meanings){
+            const value=normalized(gloss)
+            if(value===q)score=Math.min(score,1)
+            else if(value.startsWith(q))score=Math.min(score,3)
+            else if(value.includes(q))score=Math.min(score,6)
+          }
+        }
+        if(score===99)continue
+        const hit=hits.get(row.id)
+        if(!hit||score<hit.score||(score===hit.score&&row.lang==='rus'))hits.set(row.id,{row,score})
       }
+      const out=[...hits.values()].sort((a,b)=>a.score-b.score||a.row.forms[0].length-b.row.forms[0].length).slice(0,40).map(({row})=>({...row,matched:row.forms[0]}))
       self.postMessage({id:e.data.id,results:out});return;
     }
     const matches=variants(e.data.word.trim()).flatMap(word=>(index.get(word)||[]).map(entry=>({...entry,matched:word})));
