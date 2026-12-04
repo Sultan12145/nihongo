@@ -29,3 +29,36 @@ jobs:
         with:
           name: nihongo-web
           path: dist
+
+  preview:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/design-preview'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: design-preview-web
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nihongo-web
+          path: ${{ runner.temp }}/design-web
+      - name: Save tested static files to preview branch
+        env:
+          OUTPUT: ${{ runner.temp }}/design-web
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/preview-index"
+          gitdir=$(git rev-parse --absolute-git-dir)
+          (cd "$OUTPUT" && git --git-dir="$gitdir" --work-tree=. add --force --all -- .)
+          tree=$(git write-tree)
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/design-preview-web; then
+            git fetch --depth=1 origin design-preview-web
+            parent=(-p "$(git rev-parse FETCH_HEAD)")
+          fi
+          snapshot=$(git commit-tree "$tree" "${parent[@]}" -m "Preview of $GITHUB_SHA")
+          git push origin "$snapshot:refs/heads/design-preview-web"
