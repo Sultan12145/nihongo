@@ -1,6 +1,6 @@
 import { levels, levelOf } from './grammarLevels'
 import { loadKanji } from './kanjiSource'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { grammar as builtinGrammar } from './data'
 import { allKanji, allWords } from './exercises'
 import { dictionaryLookup, dictionaryWord, type DictionaryResult } from './dictionary'
@@ -12,7 +12,8 @@ import type { KanjiCard, VocabularyCard } from './types'
 type Go = (route: string) => void
 const categoryNames = { word: 'Слова', kanji: 'Кандзи', grammar: 'Грамматика' }
 const views = { word: 'words', kanji: 'kanji', grammar: 'grammar' }
-const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-0x60))
+declare global { interface Window { nihongoReading:{ normalized:(text:string)=>string; romanReading:(text:string)=>string } } }
+const {normalized:normalize,romanReading}=window.nihongoReading
 const matches = (query: string, values: string[]) => values.some(value => normalize(value).includes(normalize(query.trim())))
 const link = (category: Category, id: string) => views[category] + '?id=' + encodeURIComponent(id)
 
@@ -105,7 +106,8 @@ export function WordReference({go,id,initialQuery=''}:{go:Go;id?:string;initialQ
   const {results,status}=useLookup(query,'search')
   const [selected,setSelected]=useState<string|undefined>(id)
   const local=allWords(state.words)
-  const entries = query.trim() ? local.filter(word=>matches(query,[word.written,word.reading,...word.meanings])) : local.filter(w=>w.id===id)
+  const kana=romanReading(normalize(query.trim()))
+  const entries = query.trim() ? local.filter(word=>matches(query,[word.written,word.reading,...word.meanings]) || (kana && normalize(word.reading).includes(kana))) : local.filter(w=>w.id===id)
   const rows=[...entries.slice(0,30).map(word=>({word,title:word.written})),...results.filter(result=>!entries.some(word=>word.id==='jmdict-'+result.id || (word.written===result.forms[0]&&word.reading===result.reading))).map(result=>({word:dictionaryWord(result),title:result.forms.join('・')}))]
   return <><div className="page-heading"><h1>Словарь</h1></div>
     <div className="editor-form"><label>Написание, кана, ромадзи или перевод (русский / English)<input type="search" value={query} onChange={event=>{setQuery(event.target.value);setSelected(undefined)}} onKeyDown={event=>{if(event.key==='Escape'){setQuery('');setSelected(undefined)}}}/></label></div>
@@ -133,14 +135,36 @@ function KanjiArticle({card,go}:{card:KanjiCard;go:Go}) {
 export function KanjiReference({go,id,initialQuery=''}:{go:Go;id?:string;initialQuery?:string}) {
   const state=useStudy(),[query,setQuery]=useState(initialQuery),[external,setExternal]=useState<KanjiCard[]>([]),[error,setError]=useState(''),[selected,setSelected]=useState<string|undefined>(id)
   useEffect(()=>{let mounted=true;loadKanji().then(data=>{if(mounted)setExternal(data)}).catch(e=>{if(mounted)setError(String(e))});return()=>{mounted=false}},[])
-  const local=allKanji(state.kanji)
-  const curated = new Set(local.map(card=>card.character))
-  const library = [...local, ...external.filter(card=>!curated.has(card.character))]
-  const entries=(query.trim()?library.filter(card=>matches(query,[card.character,...card.meanings,...(card.russian||[]),...[...card.onyomi,...card.kunyomi].map(r=>r.replaceAll('.','').replaceAll('-',''))])):library.filter(card=>card.id===id)).slice(0,35)
+  const [limit,setLimit]=useState(35)
+  const index=useMemo(()=>{
+    const local=allKanji(state.kanji)
+    const source=new Map(external.map(card=>[card.character,card]))
+    const combined=local.map(card=>{
+      const other=source.get(card.character)
+      source.delete(card.character)
+      return other?{...card,onyomi:[...new Set([...card.onyomi,...other.onyomi])],kunyomi:[...new Set([...card.kunyomi,...other.kunyomi])]}:card
+    })
+    return [...combined,...source.values()].map(card=>({card,
+      readings:[...card.onyomi,...card.kunyomi].map(label=>({label,kana:normalize(label).replace(/[.‐-]/g,'')})),
+      meanings:[...card.meanings,...(card.russian||[])].map(normalize)}))
+  },[state.kanji,external])
+  const entries=useMemo(()=>{
+    const term=normalize(query.trim()), kana=romanReading(term)||term
+    const hits:{card:KanjiCard;score:number;reading?:string}[]=[]
+    for(const {card,readings,meanings} of index){
+      if(!term){if(card.id===id)hits.push({card,score:0});continue}
+      const exact=readings.find(r=>r.kana===kana)
+      const part=exact || readings.find(r=>r.kana.startsWith(kana)) || readings.find(r=>r.kana.includes(kana))
+      const score=card.character===term?0:exact?1:meanings.includes(term)?2:part?3:meanings.some(m=>m.startsWith(term))?4:meanings.some(m=>m.includes(term))?5:6
+      if(score<6)hits.push({card,score,reading:part?.label})
+    }
+    return hits.sort((a,b)=>a.score-b.score)
+  },[index,query,id])
   return <><div className="page-heading"><h1>Кандзи</h1></div>
-    <div className="editor-form"><label>Знак, чтение или значение<input type="search" value={query} onChange={event=>{setQuery(event.target.value);setSelected(undefined)}}/></label></div>
+    <div className="editor-form"><label>Знак, чтение (кана или ромадзи) или значение<input type="search" value={query} onChange={event=>{setQuery(event.target.value);setSelected(undefined);setLimit(35)}}/></label></div>
     <div className="chip-row"><button className="chip" onClick={()=>go('cards?category=kanji&mode=learn')}>Новые карточки</button><button className="chip" onClick={()=>go('cards?category=kanji&mode=due')}>Повторить</button></div>
-    <div className="result-list">{entries.map(card=><ResultRow key={card.id} title={card.character} reading={[...card.onyomi,...card.kunyomi].slice(0,2).join('・')} meaning={card.meanings.slice(0,3).join(' · ')} open={selected===card.id} toggle={()=>setSelected(selected===card.id?undefined:card.id)}><KanjiArticle card={card} go={go}/></ResultRow>)}</div>
+    <div className="result-list">{entries.slice(0,limit).map(({card,reading})=><ResultRow key={card.id} title={card.character} reading={[...new Set([reading,...card.onyomi,...card.kunyomi].filter(Boolean))].slice(0,2).join('・')} meaning={card.meanings.slice(0,3).join(' · ')} open={selected===card.id} toggle={()=>setSelected(selected===card.id?undefined:card.id)}><KanjiArticle card={card} go={go}/></ResultRow>)}</div>
+    {entries.length>limit&&<button className="chip" onClick={()=>setLimit(n=>n+35)}>Показать ещё</button>}
     {query&&!entries.length&&!error&&<p>{external.length?'Совпадений нет.':'Загрузка базы кандзи…'}</p>}
     <p role="status">{error}</p><small>KANJIDIC2 · EDRDG · CC BY-SA 4.0</small>
   </>
@@ -152,11 +176,12 @@ export function GrammarReference({go,id}:{go:Go;id?:string}) {
   const [selected,setSelected]=useState(id)
   const [level,setLevel]=useState('')
   const filtered=grammar.filter(g=>(!level||levelOf.get(g.id)===level)&&matches(query,[g.title,g.explanation,g.formation,levelOf.get(g.id)||'',...(g.aliases||[])]))
-  const point= filtered.find(g=>g.id===selected) ?? filtered[0]
+  const groups=[...levels,'Без уровня'].map(label=>({label,items:filtered.filter(g=>(levelOf.get(g.id)||'Без уровня')===label)})).filter(group=>group.items.length)
+  const point=filtered.find(g=>g.id===selected) ?? groups[0]?.items[0]
   const segmenter = new Intl.Segmenter('ja',{granularity:'word'})
   return <><div className="page-heading"><h1>Грамматика</h1></div>
     <div className="editor-form"><label>Конструкция или русское значение<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label></div>
-    <div className="chip-row"><label className="level-filter">Учебный уровень <select value={level} onChange={event=>setLevel(event.target.value)}><option value="">Все уровни</option>{levels.map(l=><option key={l}>{l}</option>)}</select></label></div><div className="two-column grammar-layout"><div className="topic-list">{filtered.map(g=><button className={point?.id===g.id?'selected':''} key={g.id} onClick={()=>setSelected(g.id)}>{g.title}</button>)}</div>
+    <div className="chip-row"><label className="level-filter">Учебный уровень <select value={level} onChange={event=>setLevel(event.target.value)}><option value="">Все уровни</option>{levels.map(l=><option key={l}>{l}</option>)}</select></label></div><div className="two-column grammar-layout"><div className="topic-list">{groups.map(group=><section key={group.label}><h3 className="grammar-group">{group.label}</h3>{group.items.map(g=><button className={point?.id===g.id?'selected':''} key={g.id} onClick={()=>setSelected(g.id)}>{g.title}</button>)}</section>)}</div>
     {point?<article className="theory-card" key={point.id}><small>{levelOf.get(point.id)}</small><h2>{point.title}</h2><Save studyKey={'grammar:'+point.id}/><p>{point.explanation}</p><div className="formula"><span>ОБРАЗОВАНИЕ</span><strong>{point.formation}</strong></div>
       {point.examples.map(ex=><div className="grammar-example" key={ex.japanese}><p lang="ja">{[...segmenter.segment(ex.japanese)].map((part,i)=>part.isWordLike?<button key={i} className="example-token" onClick={()=>go('words?q='+encodeURIComponent(part.segment))}>{part.segment}</button>:part.segment)}</p><p>{ex.translation}</p></div>)}
       {!!point.related?.length&&<div className="chip-row">{point.related.map(g=> <button key={g} className="chip" onClick={()=>go(link('grammar',g))}>{grammar.find(p=>p.id===g)?.title || g}</button>)}</div>}

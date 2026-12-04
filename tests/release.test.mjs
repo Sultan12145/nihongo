@@ -11,6 +11,8 @@ test('bundled offline dictionary resolves Japanese words through all shipped chu
   let resolve
   const response=new Promise(r=>{resolve=r})
   const scope={Map,Set,Error,Promise,self:{postMessage:resolve},fetch:async url=>({ok:true,json:async()=>JSON.parse(await readFile(path.join(root,url.replace(/^\//,'')),'utf8'))})}
+  const reading=await readFile(path.join(root,'reading.js'),'utf8')
+  scope.importScripts=url=>{assert.equal(url,'./reading.js');vm.runInNewContext(reading,scope)}
   vm.runInNewContext(await readFile(path.join(root,'dictionary-worker.js'),'utf8'),scope)
   await scope.self.onmessage({data:{id:1,word:'産地'}})
   const result=await response

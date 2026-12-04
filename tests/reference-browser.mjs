@@ -10,6 +10,10 @@ try {
   const page=await browser.newPage()
   await page.goto('http://127.0.0.1:8392/#/grammar')
   await page.locator('.grammar-layout .formula').waitFor()
+  assert.deepEqual(await page.locator('.grammar-group').allTextContents(),['N5','N4','N3','N2'])
+  await page.getByLabel('Учебный уровень').selectOption('N2')
+  assert.deepEqual(await page.locator('.grammar-group').allTextContents(),['N2'])
+  await page.getByLabel('Учебный уровень').selectOption('')
   await page.emulateMedia({colorScheme:'light'})
   const toggle=page.getByRole('button',{name:'Тёмная тема',exact:true})
   const background=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor)
@@ -78,6 +82,14 @@ try {
   }
   await page.goto('http://127.0.0.1:8392/#/kanji')
   assert.equal(await page.locator('.result-toggle').count(),0)
+  let ranked
+  for(const query of ['gen','ゲン','げん']){
+    await page.getByRole('searchbox').fill(query)
+    await page.waitForFunction(()=>document.querySelector('.result-toggle small')?.textContent?.split('・').includes('ゲン'))
+    const first=await page.locator('.result-toggle strong').allTextContents()
+    if(ranked)assert.deepEqual(first,ranked)
+    ranked=first
+  }
   await page.getByRole('searchbox').fill('産')
   await page.locator('.result-toggle').first().click()
   await page.getByRole('button',{name:'Порядок черт и письмо'}).click()
