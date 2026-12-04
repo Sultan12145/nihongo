@@ -79,7 +79,7 @@ function WordArticle({word,go}: {word:VocabularyCard;go:Go}) {
     fetch('./data/examples/'+id.slice(-2).padStart(2,'0')+'.json',{signal:controller.signal}).then(response=>{
       if(!response.ok)return {}
       return response.json() as Promise<Record<string,Example[]>>
-    }).then(entries=>{if(!controller.signal.aborted)setExamples(entries[id]||[])}).catch(()=>undefined)
+    }).then((entries: Record<string, Example[]>)=>{if(!controller.signal.aborted)setExamples(entries[id]||[])}).catch(()=>undefined)
     return()=>controller.abort()
   },[word.id])
   return <article className="theory-card"><h2><ruby>{word.written}<rt>{word.reading}</rt></ruby></h2>
