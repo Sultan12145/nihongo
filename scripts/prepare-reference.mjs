@@ -6,6 +6,9 @@ const kanjidicURL = "https://github.com/scriptin/jmdict-simplified/releases/down
 const examplesURL = "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261201004531/jmdict-examples-eng-3.6.2%2B20261201004531.json.zip"
 const kanjiVGURL = "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714-main.zip"
 const works = [
+{"id":"aozora-127","title":"羅生門","author":"芥川龍之介","card":"000879/card127.html","file":"000879/files/127_15260.html"},
+{"id":"aozora-42","title":"鼻","author":"芥川龍之介","card":"000879/card42.html","file":"000879/files/42_15228.html"},
+{"id":"aozora-43754","title":"注文の多い料理店","author":"宮沢賢治","card":"000081/card43754.html","file":"000081/files/43754_17659.html"},
   { id:'aozora-92', title:'蜘蛛の糸', author:'芥川龍之介', card:'000879/card92.html', file:'000879/files/92_14545.html' },
   { id:'aozora-45630', title:'雨ニモマケズ', author:'宮沢賢治', card:'000081/card45630.html', file:'000081/files/45630_23908.html' },
 ]

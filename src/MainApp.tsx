@@ -15,7 +15,7 @@ const nav=[['home','Сегодня',Home],['mine','Моё',Bookmark],['words','�
 function route(){const raw=window.location.hash.replace(/^#\//,'');return raw.includes('access_token=')?'settings':raw||'home'}
 export default function App(){
   const state=useStudy(),[path,setPath]=useState(route),[menu,setMenu]=useState(false),[,tick]=useState(0)
-  const cloudInfo={recovering:false,session:null as null|{user:{email:string}},ready:true,status:'Сохранено на устройстве · Альфа 0.2.0'}
+  const cloudInfo={recovering:false,session:null as null|{user:{email:string}},ready:true,status:'Сохранено на устройстве'}
   const [view,search='']=path.split('?'),params=new URLSearchParams(search)
   useEffect(()=>{const update=()=>setPath(route());window.addEventListener('hashchange',update);const timer=setInterval(()=>tick(n=>n+1),30000);return()=>{window.removeEventListener('hashchange',update);clearInterval(timer)}},[])
   useEffect(()=>{if(cloudInfo.recovering){window.location.hash='/settings';setPath('settings')}},[cloudInfo.recovering])
@@ -45,7 +45,7 @@ function Progress(){const state=useStudy(),correct=state.reviews.filter(r=>r.gra
 function SettingsPage(){
   const state=useStudy(),[message,setMessage]=useState('')
   async function backup(){try{const {exportBackup}=await import('./platform');await exportBackup(JSON.stringify({version:2,events:getState().events},null,2),`nihongo-${dayKey()}.json`);setMessage('Резервная копия подготовлена.')}catch(e){setMessage(String(e))}}
-  return <><Heading title="Настройки" subtitle="Альфа работает без регистрации. Прогресс хранится на вашем устройстве."/>
+  return <><Heading title="Настройки" subtitle="Приложение работает без регистрации. Прогресс хранится на вашем устройстве."/>
     <UpdateSettings/>
     <section className="theory-card"><h2>Цель на день</h2><div className="goal-options">{[0,10,20,30].map(n=><button key={n} className={state.goal===n?'active':''} onClick={()=>commit('goal',{value:n})}><b>{n||'Без цели'}</b>{n>0&&<span>ответов</span>}</button>)}</div></section>
     <section className="theory-card"><h2>Резервная копия и перенос прогресса</h2><p>Для переноса на другое устройство сохраните этот файл и откройте его там. Установка обновления поверх приложения сохраняет ваши данные.</p><button className="primary-button" onClick={()=>void backup()}>Сохранить копию прогресса</button><label className="file-import">Восстановить из файла<input type="file" accept=".json" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{if(f.size>25_000_000)throw Error('Файл слишком большой');const data=JSON.parse(await f.text());if(data.version!==2||!Array.isArray(data.events)||!data.events.every(validEvent))throw Error('Неверный формат резервной копии');persistEvents(data.events);setMessage('Сохранение объединено с текущими данными.')}catch(e){setMessage(String(e))}}}/></label><p role="status">{message}</p></section></>
