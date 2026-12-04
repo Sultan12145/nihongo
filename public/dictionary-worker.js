@@ -1,12 +1,14 @@
 let index;
 let loading;
+let entries;
+const normalized = value => value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-0x60));
 async function load() {
   if (index) return;
   loading ??= fetch('./data/dictionary-manifest.json').then(r => {
     if (!r.ok) throw Error('Словарь недоступен');
     return r.json();
   }).then(async manifest => {
-    const entries=(await Promise.all(manifest.parts.map(async part=>{const r=await fetch('./data/'+part);if(!r.ok)throw Error('Не удалось загрузить часть словаря');return r.json()}))).flat();
+    entries=(await Promise.all(manifest.parts.map(async part=>{const r=await fetch('./data/'+part);if(!r.ok)throw Error('Не удалось загрузить часть словаря');return r.json()}))).flat();
     const next = new Map();
     for (const entry of entries) for (const form of new Set(entry.forms)) {
       const found = next.get(form) || [];
@@ -31,6 +33,18 @@ function variants(word) {
 self.onmessage = async e => {
   try {
     await load();
+    const q=normalized(e.data.word.trim());
+    if(e.data.mode==='search' || e.data.mode==='kanji'){
+      const related=e.data.mode==='kanji', out=[], seen=new Set();
+      for(const row of entries){
+        if(!q||seen.has(row.id))continue;
+        const match=related?row.forms.some(f=>f.includes(q)&&f!==q):
+          row.forms.some(f=>normalized(f).startsWith(q))||normalized(row.reading||'').startsWith(q)||
+          (row.lang==='rus'&&row.meanings.some(m=>normalized(m).includes(q)));
+        if(match){seen.add(row.id);out.push({...row,matched:row.forms[0]});if(out.length>=30)break;}
+      }
+      self.postMessage({id:e.data.id,results:out});return;
+    }
     const matches=variants(e.data.word.trim()).flatMap(word=>(index.get(word)||[]).map(entry=>({...entry,matched:word})));
     const unique=[...new Map(matches.map(x=>[x.id,x])).values()];
     const rus=unique.filter(x=>x.lang==='rus');

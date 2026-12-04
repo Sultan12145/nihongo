@@ -1,4 +1,4 @@
-export type View = 'home' | 'lessons' | 'lesson' | 'words' | 'grammar' | 'kanji' | 'books' | 'editor' | 'progress' | 'settings'
+export type View = 'home' | 'mine' | 'words' | 'grammar' | 'kanji' | 'books' | 'editor' | 'progress' | 'settings'
 
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy'
 
@@ -10,6 +10,8 @@ export interface VocabularyCard {
   meanings: string[]
   examples: Array<{ japanese: string; reading: string; translation: string }>
   note?: string
+  etymology?: string
+  bookId?: string
   due: string
   interval: number
 }
@@ -20,6 +22,8 @@ export interface GrammarPoint {
   title: string
   explanation: string
   formation: string
+  related?: string[]
+  aliases?: string[]
   examples: Array<{ japanese: string; translation: string }>
   due: string
 }
@@ -33,16 +37,10 @@ export interface KanjiCard {
   kunyomi: string[]
   examples: Array<{ word: string; reading: string; translation: string }>
   strokes: number
+  etymology?: string
+  radical?: number
+  language?: string
+  russian?: string[]
   due: string
 }
 
-export interface Lesson {
-  id: number
-  title: string
-  subtitle: string
-  status: 'available' | 'active' | 'locked'
-  progress: number
-  wordCount: number
-  grammarCount: number
-  kanjiCount: number
-}
