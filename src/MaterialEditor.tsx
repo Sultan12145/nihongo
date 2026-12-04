@@ -16,7 +16,7 @@ export default function Editor(){
     const title=field('title'), meaning=field('meaning')
     if(!title || !meaning || !split(meaning).length){setMessage('Заполните название и значение.');return}
     if(kind==='kanji' && !/^\p{Script=Han}$/u.test(title)){setMessage('Введите один кандзи.');return}
-    if(kind==='grammar'&&!field('formation') || kind==='word'&&!field('reading')){setMessage('Заполните обязательные поля.');return}
+    if((kind==='grammar' && !field('formation')) || (kind==='word' && !field('reading'))){setMessage('Заполните обязательные поля.');return}
     const payload=kind==='word' ? {...base,written:title,reading:field('reading'),meanings:split(meaning),interval:0,note:field('note')}
       :kind==='kanji' ? {...base,character:title,meanings:split(meaning),onyomi:split(field('on')),kunyomi:split(field('kun')),strokes:Number(field('strokes'))}
       :{...base,title,explanation:meaning,formation:field('formation'),examples:field('example')?[{japanese:field('example'),translation:field('translation')}]:[]}
