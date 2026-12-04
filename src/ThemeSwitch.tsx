@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Moon, Sun } from 'lucide-react'
 
 const preference = 'nihongo.design.theme'
@@ -22,9 +23,16 @@ export default function ThemeSwitch() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#20221f' : '#faf9f6')
   }, [dark])
 
-  function toggle() {
+  function toggle(event:React.MouseEvent<HTMLButtonElement>) {
     const next = dark ? 'light' : 'dark'
-    setChoice(next)
+    const button=event.currentTarget.getBoundingClientRect()
+    const x=button.left+button.width/2, y=button.top+button.height/2
+    const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))
+    if(document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      document.documentElement.style.setProperty('--reveal-origin',x+'px '+y+'px')
+      document.documentElement.style.setProperty('--reveal-radius',radius+'px')
+      document.startViewTransition(()=>flushSync(()=>setChoice(next)))
+    }else setChoice(next)
     try { localStorage.setItem(preference, next) } catch { /* Session-only preference */ }
   }
 

@@ -24,7 +24,7 @@ export function Practice({mode,filter,onClose}:{mode:'daily'|'demo'|'practice'|'
   const [initial]=useState<Session>(()=>{
     const s=getState(),id=mode==='daily'?`daily-${dayKey()}`:crypto.randomUUID()
     if(s.sessions[id])return s.sessions[id]
-    let pool=exercises(s.words,s.kanji)
+    let pool=exercises(s.words,s.kanji,s.grammar)
     if(mode==='daily')pool=dailyQuestions(pool,s)
     else if(mode==='grammar-due')pool=mixedSample(pool.filter(q=>q.category==='grammar'&&dueKeys(s,'grammar:').includes(q.key)),Number.POSITIVE_INFINITY)
     else if(mode==='collection')pool=mixedSample(pool.filter(q=>filter==='saved'?s.saved[q.key]:!!s.collections[filter||'']?.keys[q.key]))

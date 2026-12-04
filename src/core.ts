@@ -1,15 +1,15 @@
 import { createEmptyCard, fsrs, type Card, type Grade } from 'ts-fsrs'
-import type { VocabularyCard, KanjiCard } from './types'
+import type { VocabularyCard, KanjiCard, GrammarPoint } from './types'
 
 export type Category = 'word' | 'grammar' | 'kanji'
-export type StudyEvent = { id: string; at: string; type: 'review' | 'word' | 'book' | 'bookmark' | 'goal' | 'session' | 'save' | 'collection' | 'member' | 'kanji' | 'book-word'; payload: any }
+export type StudyEvent = { id: string; at: string; type: 'grammar' | 'review' | 'word' | 'book' | 'bookmark' | 'goal' | 'session' | 'save' | 'collection' | 'member' | 'kanji' | 'book-word'; payload: any }
 export type Review = { key: string; grade: Grade; source: string; lesson: number }
 export type Book = { id:string; title:string; description:string; text:string; source?:string }
 export type Exercise = { id:string; key:string; category:Category; lesson:number; prompt:string; sentence:string; answers:string[]; explanation:string }
 export type Session = { id:string; mode:string; day:string; exercises:Exercise[]; answers:{exerciseId:string; answer:string; correct:boolean}[] }
 export type Collection = { id: string; name: string; keys: Record<string, boolean> }
 const studyKey = (key: unknown) => typeof key === 'string' && /^(word|grammar|kanji):[^:]+$/.test(key)
-export type State = { events:StudyEvent[]; cards:Record<string,Card>; first:Record<string,string>; saved:Record<string,boolean>; collections:Record<string,Collection>; kanji:KanjiCard[]; words:VocabularyCard[]; books:Book[]; bookmarks:Record<string,number>; bookWords:Record<string,Record<string,true>>; sessions:Record<string,Session>; goal:number; reviews:(Review & {at:string})[] }
+export type State = { events:StudyEvent[]; cards:Record<string,Card>; first:Record<string,string>; saved:Record<string,boolean>; collections:Record<string,Collection>; grammar:GrammarPoint[]; kanji:KanjiCard[]; words:VocabularyCard[]; books:Book[]; bookmarks:Record<string,number>; bookWords:Record<string,Record<string,true>>; sessions:Record<string,Session>; goal:number; reviews:(Review & {at:string})[] }
 export const scheduler = fsrs({ request_retention:0.9, enable_fuzz:false, learning_steps:['1m','10m'], relearning_steps:['10m'] })
 export function dayKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}` }
 export function previousDay(date = new Date()) { const d=new Date(date); d.setDate(d.getDate()-1); return dayKey(d) }
@@ -18,6 +18,7 @@ export function validEvent(e:any):e is StudyEvent {
   if(!e || typeof e.id!=='string' || !Number.isFinite(Date.parse(e.at)) || !e.payload) return false
   const p=e.payload
   if(e.type==='review') return studyKey(p.key) && [1,2,3,4].includes(p.grade) && Number.isInteger(p.lesson)
+  if(e.type==='grammar') return ['id','title','formation','explanation'].every(k=>typeof p[k]==='string' && p[k].trim()) && Array.isArray(p.examples) && p.examples.every((x:any)=>x && typeof x.japanese==='string' && typeof x.translation==='string')
   if(e.type==='word') return typeof p.id==='string' && typeof p.written==='string' && typeof p.reading==='string' && Array.isArray(p.meanings) && p.meanings.every((m:unknown)=>typeof m==='string') && Array.isArray(p.examples)
   if(e.type==='book') return typeof p.id==='string' && typeof p.title==='string' && typeof p.text==='string'
   if(e.type==='save') return studyKey(p.key) && typeof p.active === 'boolean'
@@ -33,8 +34,9 @@ export function validEvent(e:any):e is StudyEvent {
   return false
 }
 export function project(events:StudyEvent[]):State {
-  const state:State={events:mergeEvents(events.filter(validEvent)),cards:Object.create(null),first:Object.create(null),saved:Object.create(null),collections:Object.create(null),kanji:[],words:[],books:[],bookmarks:{},bookWords:Object.create(null),sessions:{},goal:20,reviews:[]}
+  const state:State={events:mergeEvents(events.filter(validEvent)),cards:Object.create(null),first:Object.create(null),saved:Object.create(null),collections:Object.create(null),grammar:[],kanji:[],words:[],books:[],bookmarks:{},bookWords:Object.create(null),sessions:{},goal:20,reviews:[]}
   const words = new Map<string,VocabularyCard>(), books = new Map<string,Book>(), kanji = new Map<string,KanjiCard>()
+  const grammar = new Map<string,GrammarPoint>()
   const memberships: {id:string;key:string;active:boolean}[] = []
   for(const e of state.events) {
     const p=e.payload
@@ -44,6 +46,7 @@ export function project(events:StudyEvent[]):State {
       state.first[p.key]??=e.at
       state.reviews.push({...p,at:e.at})
     } else if(e.type==='word') words.set(p.id,p)
+    else if(e.type==='grammar') grammar.set(p.id,p)
     else if(e.type==='kanji') kanji.set(p.id,p)
     else if(e.type==='save') state.saved[p.key]=p.active
     else if(e.type==='collection') state.collections[p.id]={id:p.id,name:p.name,keys:Object.create(null)}
@@ -66,6 +69,7 @@ export function project(events:StudyEvent[]):State {
     const collection=state.collections[item.id]
     if(collection) collection.keys[item.key]=item.active
   }
+  state.grammar=[...grammar.values()]
   state.kanji=[...kanji.values()]
   state.words=[...words.values()]; state.books=[...books.values()]; return state
 }
