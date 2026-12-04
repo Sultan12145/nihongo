@@ -1,0 +1,64 @@
+:root {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --cream: #faf9f6; --paper: #fffefa; --ink: #292a26; --muted: #65665e;
+  --line: #deddd5; --wash: #f0eee7; --tint: #f5e8e1; --accent: #913f32;
+  --forest: #914434; --forest-dark: #453630; --sage: var(--wash);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --cream: #20221f; --paper: #292c28; --ink: #f1efe6; --muted: #c1c2b9;
+  --line: #494c44; --wash: #333630; --tint: #493832; --accent: #efad99;
+  --forest: #854032; --forest-dark: #342d29; color-scheme: dark;
+}
+html, body, #root, .app-shell, main, .page { background-color: var(--cream); color: var(--ink); }
+.topbar, .sidebar { background: var(--paper); color: var(--ink); border-color: var(--line); }
+.sidebar { border-inline-end: 1px solid var(--line); }
+.brand-mark { background: #954333; color: #fff6ec; border-radius: 10px 6px 9px 5px; }
+.brand span, .profile span, .sync-status, .nav-item, .welcome p, .welcome .eyebrow,
+.goal-ring span, .theory-card .lead, .book-details > span { color: var(--muted); }
+.nav-item { font-size: .9rem; }
+.nav-item:hover, .nav-item.active { background: var(--tint); color: var(--accent); }
+.profile { margin-top:auto; border-top-color:var(--line); }
+.avatar, .nav-badge, .task-icon, .task-icon.kanji-icon, .task-icon.test-icon, .streak {
+  color: var(--accent); background: var(--tint);
+}
+.theme-switch { width:44px; height:44px; display:grid; place-items:center; flex:none;
+  background:transparent; color:var(--muted); border:0; border-radius:50%; cursor:pointer; }
+.theme-switch:hover { color:var(--ink); background:var(--wash); }
+.close-menu, .menu-button { color:var(--ink); }
+.welcome { padding-inline:0; border-radius:0; background:transparent; color:var(--ink);
+  box-shadow:none; border-bottom:1px solid var(--line); }
+.welcome:after { content:none; }
+.welcome h1 { font-family:"Yu Mincho","Hiragino Mincho ProN",serif; font-weight:500;
+  font-size:clamp(1.7rem,4vw,3.8rem); line-height:1.28; letter-spacing:0; }
+.goal-ring { background:conic-gradient(var(--accent) var(--progress),var(--line) 0); }
+.goal-ring:before { background:var(--cream); }
+.page-heading h1, .section-title h2 { font-family:Georgia,"Yu Mincho",serif;
+  font-weight:500; line-height:1.15; letter-spacing:-.025em; }
+.page-heading h1 { font-size:clamp(2rem,4vw,3rem); }
+.task-grid { display:flex; flex-direction:column; gap:0; }
+.task-card, .task-card.wide { width:100%; min-height:78px; border:0; border-bottom:1px solid var(--line);
+  padding:15px 10px; background:transparent; border-radius:0; box-shadow:none; }
+.task-card:hover { background:var(--wash); transform:none; }
+.task-copy p, .book-details p, .grammar-example p { font-size:.875rem; }
+.task-count { margin-inline-start:auto; }
+.theory-card,.editor-form,.flashcard,.book-card,.lesson-row,.stat-grid > div,.reader-page,
+.rating-row button,.goal-options button,.mode-grid > button,.kanji-info {
+  background:var(--paper); color:var(--ink); border-color:var(--line); border-radius:16px; box-shadow:none;
+}
+.formula, .word-note, .reader-page p button:hover { background:var(--wash); color:var(--ink); }
+.formula { border-inline-start:3px solid var(--accent); border-radius:0 12px 12px 0; }
+.topic-list button.selected { background:var(--tint); color:var(--accent); }
+.goal-options button.active { background:var(--forest); color:white; }
+.primary-button,.chip { border-radius:11px; }
+.book-details button,.reader-head h2 { color:var(--accent); }
+.book-cover { color:#292820; }
+.editor-form :is(input,textarea,select), .exercise-form input,.file-import input[type=url],
+.dictionary-pop input, .chip-row select { background:var(--paper); color:var(--ink); border-color:var(--line); border-radius:9px; }
+.editor-form label, .search input, .reader-page { color:var(--ink); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline-color:var(--accent); }
+@media(max-width:620px) {
+  .welcome { padding:18px 0 25px; }
+  .top-actions { gap:4px; }
+  .topbar .sync-status { display:none; }
+}

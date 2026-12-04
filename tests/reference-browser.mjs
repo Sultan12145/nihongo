@@ -10,6 +10,19 @@ try {
   const page=await browser.newPage()
   await page.goto('http://127.0.0.1:8392/#/grammar')
   await page.locator('.grammar-layout .formula').waitFor()
+  await page.emulateMedia({colorScheme:'light'})
+  const toggle=page.getByRole('button',{name:'Тёмная тема',exact:true})
+  const background=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor)
+  await toggle.click()
+  for(const selector of ['body','main','.page','.theory-card']){
+    const rgb=(await background(selector)).match(/\d+/g).map(Number)
+    assert.ok(Math.max(...rgb)<80,'light surface in dark mode: '+selector)
+  }
+  await page.reload()
+  await page.waitForSelector('html[data-theme="dark"]')
+  await toggle.click()
+  await page.waitForSelector('html[data-theme="light"]')
+  assert.equal(await background('body'),'rgb(250, 249, 246)')
   for(const width of [390,768,1280]){
     await page.setViewportSize({width,height:820})
     await pause(120)

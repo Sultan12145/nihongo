@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './MainApp'
 import './styles.css'
 import './updates.css'
+import './design.css'
 import { Capacitor } from '@capacitor/core'
 
 if(!Capacitor.isNativePlatform()&&!window.nihongoDesktop&&'serviceWorker' in navigator){
